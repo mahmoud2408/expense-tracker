@@ -1,6 +1,7 @@
 <template>
   <Header />
   <div class="container">
+    <p v-if="storageWarning" role="status">{{ storageWarning }}</p>
     <Balance :total="total" />
     <IncomeExpenses :income="+income" :expenses="+expenses" />
     <TransactionList
@@ -21,16 +22,18 @@ import AddTransaction from './components/AddTransaction.vue';
 import { ref, computed, onMounted } from 'vue';
 
 import { useToast } from 'vue-toastification';
+import { readTransactions, writeTransactions } from './transactions.js';
 
 const toast = useToast();
 
 const transactions = ref([]);
+const storageWarning = ref('');
 
 onMounted(() => {
-  const savedTransactions = JSON.parse(localStorage.getItem('transactions'));
-
-  if (savedTransactions) {
-    transactions.value = savedTransactions;
+  try {
+    transactions.value = readTransactions(window.localStorage);
+  } catch {
+    storageWarning.value = 'Saved transactions could not be loaded. Changes will stay in this tab.';
   }
 });
 
@@ -57,37 +60,26 @@ const expenses = computed(() => {
     .toFixed(2);
 });
 
-// Submit transaction
-const handleTransactionSubmitted = (transactionData) => {
-  transactions.value.push({
-    id: generateUniqueId(),
-    text: transactionData.text,
-    amount: transactionData.amount,
-  });
-
-  saveTransactionsToLocalStorage();
-
-  toast.success('Transaction added.');
+const handleTransactionSubmitted = (transaction) => {
+  const id = crypto.getRandomValues(new Uint32Array(2)).join('-');
+  transactions.value.push({ id, ...transaction });
+  saveTransactions('Transaction added.');
 };
 
-// Generate unique ID
-const generateUniqueId = () => {
-  return Math.floor(Math.random() * 1000000);
-};
-
-// Delete transaction
 const handleTransactionDeleted = (id) => {
-  transactions.value = transactions.value.filter(
-    (transaction) => transaction.id !== id
-  );
-
-  saveTransactionsToLocalStorage();
-
-  toast.success('Transaction deleted.');
+  transactions.value = transactions.value.filter((transaction) => transaction.id !== id);
+  saveTransactions('Transaction deleted.');
 };
 
-// Save transactions to local storage
-const saveTransactionsToLocalStorage = () => {
-  localStorage.setItem('transactions', JSON.stringify(transactions.value));
-};
+function saveTransactions(successMessage) {
+  if (storageWarning.value) {
+    return;
+  }
+  try {
+    writeTransactions(window.localStorage, transactions.value);
+    toast.success(successMessage);
+  } catch {
+    storageWarning.value = 'Transactions could not be saved. Changes will stay in this tab.';
+  }
+}
 </script>

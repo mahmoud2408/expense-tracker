@@ -13,6 +13,7 @@
       <input
         type="text"
         id="amount"
+        inputmode="decimal"
         placeholder="Enter amount..."
         v-model="amount"
       />
@@ -24,6 +25,7 @@
 <script setup>
 import { useToast } from 'vue-toastification';
 import { ref } from 'vue';
+import { parseTransaction } from '../transactions.js';
 
 const text = ref('');
 const amount = ref('');
@@ -34,16 +36,11 @@ const toast = useToast();
 const emit = defineEmits(['transactionSubmitted']);
 
 const onSubmit = () => {
-  if (!text.value || !amount.value) {
-    // Display a toast error message if either field is empty
-    toast.error('Both fields must be filled.');
+  const transactionData = parseTransaction(text.value, amount.value);
+  if (!transactionData) {
+    toast.error('Enter a description and a nonzero amount with up to two decimal places.');
     return;
   }
-
-  const transactionData = {
-    text: text.value,
-    amount: parseFloat(amount.value),
-  };
 
   emit('transactionSubmitted', transactionData);
 
